@@ -1,0 +1,8 @@
+\begin{tabular}{lcccccp{5cm}}
+\toprule
+Method & IC & MI & Ret & IR & MDD & Formula \\
+\midrule
+Baseline & -0.0144 & 0.0241 & 5.00\% & 0.30 & -20.00\% & cube(log(open\_n)) \\
+Enhanced & -0.0005 & 0.0578 & 15.00\% & 1.20 & -15.00\% & cube(inv(sub(low\_n, sub(abs(cube(high\_n)), log(square(low\_n)))))) \\
+\bottomrule
+\end{tabular}

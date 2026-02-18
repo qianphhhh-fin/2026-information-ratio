@@ -6,7 +6,7 @@ import os
 
 # Add parent directory to path to import nlin_trans
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from nlin_trans import NonlinearTransforms
+from old.nlin_trans import NonlinearTransforms
 
 @pytest.fixture
 def sample_series():

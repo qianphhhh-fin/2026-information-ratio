@@ -7,7 +7,7 @@ import seaborn as sns
 from scipy.stats import pearsonr
 from sklearn.feature_selection import mutual_info_regression
 from alpha101_lib import Alphas
-from nlin_trans import NonlinearTransforms
+from old.nlin_trans import NonlinearTransforms
 from alpha_config import FAST_ALPHA
 import warnings
 from scipy.optimize import minimize

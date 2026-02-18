@@ -3,15 +3,17 @@ import numpy as np
 import os
 import sys
 import json
-import matplotlib.pyplot as plt
-import seaborn as sns
+# import matplotlib.pyplot as plt # Disabled
+# import seaborn as sns # Disabled
 from scipy.stats import pearsonr
-from sklearn.feature_selection import mutual_info_regression
+# from sklearn.feature_selection import mutual_info_regression
 from alpha101_lib import Alphas
 from nlin_trans import NonlinearTransforms
 from alpha_config import FAST_ALPHA
 from MI import calc_mi_ensemble
 import warnings
+import qlib
+from qlib.data import D
 
 # Configuration
 warnings.filterwarnings('ignore')
@@ -31,27 +33,36 @@ T2_START = "2022-02-01"
 T2_END = "2023-12-31"
 
 def load_data(csv_path):
-    print(f"📂 Loading data from {csv_path}...")
-    df = pd.read_csv(csv_path)
-    df['Date'] = pd.to_datetime(df['Date'])
+    print(f"📂 Loading data from Qlib (ignoring {csv_path})...")
+    # Initialize Qlib if not already
+    try:
+        qlib.init(provider_uri='~/.qlib/qlib_data/cn_data')
+    except:
+        pass # Already initialized
+
+    # Load enough data to cover T1 and T2 + buffer
+    start_time = "2019-01-01" # Buffer for rolling windows
+    end_time = "2024-01-01"
+    
+    fields = ['$open', '$high', '$low', '$close', '$volume', '$amount', '$vwap']
+    # Use csi300 as the universe
+    instruments = D.instruments(market='csi300')
+    df = D.features(instruments, fields=fields, start_time=start_time, end_time=end_time)
     
     data_dict = {}
-    fields_map = {
-        'Open': ['Open', 'open', 'S_DQ_OPEN'],
-        'High': ['High', 'high', 'S_DQ_HIGH'],
-        'Low': ['Low', 'low', 'S_DQ_LOW'],
-        'Close': ['Close', 'close', 'S_DQ_CLOSE'],
-        'Volume': ['Volume', 'volume', 'S_DQ_VOLUME'],
-        'Amount': ['Amount', 'amount', 'S_DQ_AMOUNT'],
-        'VWAP': ['VWAP', 'vwap', 'S_DQ_AVGPRICE', 'S_DQ_VWAP']
+    mapping = {
+        '$open': 'open', '$high': 'high', '$low': 'low', '$close': 'close',
+        '$volume': 'volume', '$amount': 'amount', '$vwap': 'vwap'
     }
     
-    for std_name, potential_names in fields_map.items():
-        for col in potential_names:
-            if col in df.columns:
-                data_dict[std_name.lower()] = df.pivot(index='Date', columns='Asset', values=col).ffill()
-                break
-                
+    for f, name in mapping.items():
+        # D.features returns (Instrument, Datetime). Unstack to (Datetime, Instrument)
+        if isinstance(df.index, pd.MultiIndex):
+             pass
+             
+        data_dict[name] = df[f].unstack(level=0).sort_index()
+        data_dict[name] = data_dict[name].fillna(method='ffill')
+
     if 'close' in data_dict:
         data_dict['returns'] = data_dict['close'].pct_change()
         data_dict['fwd_returns'] = data_dict['close'].pct_change().shift(-1)
@@ -62,6 +73,10 @@ def load_data(csv_path):
 
 def get_period_data(data_dict, start_date, end_date):
     filtered_dict = {}
+    # Ensure index is datetime
+    if not isinstance(data_dict['close'].index, pd.DatetimeIndex):
+        data_dict['close'].index = pd.to_datetime(data_dict['close'].index)
+        
     mask = (data_dict['close'].index >= start_date) & (data_dict['close'].index <= end_date)
     for k, v in data_dict.items():
         filtered_dict[k] = v.loc[mask]
@@ -193,7 +208,10 @@ def run_longshort_backtest():
         best_df = None
         
         for trans_name, trans_func in transforms.items():
-            trans_df = orig_df.apply(trans_func, axis=0)
+            # Vectorized application of transform
+            # trans_func handles DataFrame now
+            trans_df = trans_func(orig_df)
+            
             new_m = calculate_metrics(trans_df, t2_data['fwd_returns'])
             if not new_m: continue
             
@@ -238,7 +256,12 @@ def run_longshort_backtest():
     res_df = pd.DataFrame(resurrection_details)
     res_df.to_csv(os.path.join(LONGSHORT_DIR, "longshort_resurrection_details.csv"), index=False)
     
-    # Generate Summary Table for LaTeX
+    # Save Visualization Data (NEW)
+    vis_df = pd.DataFrame(vis_data)
+    vis_df.to_csv(os.path.join(LONGSHORT_DIR, "resurrection_vis_data.csv"))
+    print(f"💾 Saved resurrection_vis_data.csv to {LONGSHORT_DIR}")
+
+    # Generate Summary Table (Data Only)
     # Select Best Transform per Alpha
     summary_rows = []
     for alpha in dead_alphas:
@@ -246,17 +269,33 @@ def run_longshort_backtest():
         best_t = best_transforms_map[alpha]
         row = res_df[(res_df['Alpha'] == alpha) & (res_df['Transform'] == best_t)].iloc[0]
         summary_rows.append({
-            'Alpha': alpha.replace('_', r'\_'),
-            'Transform': best_t.replace('_', r'\_'),
+            'Alpha': alpha,
+            'Transform': best_t,
             'Pre IC': row['Pre_IC'], 'Post IC': row['Post_IC'],
             'Pre IR': row['Pre_IR'], 'Post IR': row['Post_IR'],
             'Pre Sharpe': row['Pre_Sharpe'], 'Post Sharpe': row['Post_Sharpe']
         })
         
     summ_df = pd.DataFrame(summary_rows)
-    latex = summ_df.to_latex(index=False, float_format="%.3f", escape=False)
-    with open(os.path.join(LONGSHORT_DIR, "longshort_summary.tex"), 'w') as f:
-        f.write(latex)
+    # Output result via command line
+    print("\n📊 Summary Table:")
+    print(summ_df.to_string(index=False))
+    
+    # Save summary data for Script 5
+    summ_df.to_csv(os.path.join(LONGSHORT_DIR, "longshort_summary_data.csv"), index=False)
+    print(f"💾 Saved longshort_summary_data.csv to {LONGSHORT_DIR}")
+
+    # Save TeX Table for Paper
+    TEX_TAB_DIR = os.path.join("tex", "tab")
+    os.makedirs(TEX_TAB_DIR, exist_ok=True)
+    tex_path = os.path.join(TEX_TAB_DIR, "2_longshort_summary.tex")
+    
+    # Format for TeX
+    latex_df = summ_df.copy()
+    latex_df.columns = [c.replace('_', ' ') for c in latex_df.columns]
+    # Do not include caption/label to avoid 'table' env wrapper, allowing resizebox in parent
+    latex_df.to_latex(tex_path, index=False, float_format="%.4f")
+    print(f"💾 Saved TeX table to {tex_path}")
 
     print("✅ Long-Short Backtest Complete.")
 

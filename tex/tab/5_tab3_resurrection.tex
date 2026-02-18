@@ -1,0 +1,20 @@
+\begin{table}
+\caption{Performance Improvement of Resurrected Alphas}
+\label{tab:5\\_tab3\\_resurrection}
+\begin{tabular}{lllrrrrrrr}
+\toprule
+ & Alpha & Transform & Pre IC & Post IC & Pre IR & Post IR & Pre Sharpe & Post Sharpe & Delta\\\_Sharpe \\
+\midrule
+0 & alpha009 & mad\\\_robust & -0.007 & -0.000 & -0.013 & -0.011 & 0.561 & 0.811 & 0.250 \\
+1 & alpha010 & yeo\\\_johnson & 0.000 & 0.003 & 0.026 & 0.070 & 0.427 & 0.635 & 0.208 \\
+2 & alpha012 & box\\\_cox & -0.002 & -0.001 & 0.034 & 0.032 & -0.418 & 0.014 & 0.432 \\
+3 & alpha018 & sigmoid & 0.010 & 0.008 & 0.120 & 0.058 & 0.839 & 0.972 & 0.133 \\
+4 & alpha022 & winsorize\\\_5 & -0.001 & -0.001 & -0.002 & -0.002 & 0.564 & 0.603 & 0.039 \\
+5 & alpha024 & rank\\\_pct & 0.003 & 0.010 & 0.050 & 0.070 & 0.579 & 0.990 & 0.411 \\
+6 & alpha031 & rank\\\_pct & -0.004 & 0.005 & -0.040 & 0.014 & -0.199 & 0.442 & 0.641 \\
+7 & alpha034 & box\\\_cox & 0.001 & -0.001 & -0.005 & 0.021 & 1.042 & 0.852 & -0.190 \\
+8 & alpha041 & box\\\_cox & -0.010 & 0.001 & -0.068 & -0.032 & -0.750 & -0.021 & 0.729 \\
+9 & alpha101 & yeo\\\_johnson & -0.000 & -0.002 & -0.045 & -0.038 & 0.064 & 0.007 & -0.057 \\
+\bottomrule
+\end{tabular}
+\end{table}

@@ -1,0 +1,8 @@
+\begin{tabular}{lllp{8cm}}
+\toprule
+Method & IC OOS & MI OOS & Formula \\
+\midrule
+Baseline (IC) & 0.0219 & 0.0237 & div(add(mul(high\_n, inv(low\_n)), open\_n), div(open\_n, low\_n)) \\
+Proposed (IC + MI) & -0.0127 & 0.0495 & div(low\_n, high\_n) \\
+\bottomrule
+\end{tabular}

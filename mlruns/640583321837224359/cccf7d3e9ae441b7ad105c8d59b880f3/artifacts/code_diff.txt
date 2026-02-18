@@ -1,0 +1,72 @@
+diff --git a/result/longshort/dead_alphas.json b/result/longshort/dead_alphas.json
+index ff8c7dc..aa6cf6c 100644
+--- a/result/longshort/dead_alphas.json
++++ b/result/longshort/dead_alphas.json
+@@ -1,28 +1,26 @@
+ {
+     "dead_alphas": [
+-        "alpha005",
+-        "alpha011",
++        "alpha009",
++        "alpha010",
+         "alpha012",
++        "alpha018",
+         "alpha022",
++        "alpha024",
+         "alpha031",
+-        "alpha040",
++        "alpha034",
+         "alpha041",
+-        "alpha042",
+-        "alpha045",
+-        "alpha049",
+-        "alpha051"
++        "alpha101"
+     ],
+     "best_transforms": {
+-        "alpha005": "rank_pct",
+-        "alpha011": "mad_robust",
+-        "alpha012": "winsorize_5",
++        "alpha009": "mad_robust",
++        "alpha010": "yeo_johnson",
++        "alpha012": "box_cox",
++        "alpha018": "sigmoid",
+         "alpha022": "winsorize_5",
+-        "alpha031": "mad_robust",
+-        "alpha040": "sigmoid",
+-        "alpha041": "zscore_roll_20",
+-        "alpha042": "rank_pct",
+-        "alpha045": "mad_robust",
+-        "alpha049": "yeo_johnson",
+-        "alpha051": "yeo_johnson"
++        "alpha024": "rank_pct",
++        "alpha031": "rank_pct",
++        "alpha034": "box_cox",
++        "alpha041": "box_cox",
++        "alpha101": "yeo_johnson"
+     }
+ }
+\ No newline at end of file
+diff --git a/result/longshort/longshort_summary.tex b/result/longshort/longshort_summary.tex
+deleted file mode 100644
+index dfd9e72..0000000
+--- a/result/longshort/longshort_summary.tex
++++ /dev/null
+@@ -1,17 +0,0 @@
+-\begin{tabular}{llrrrrrr}
+-\toprule
+-Alpha & Transform & Pre IC & Post IC & Pre IR & Post IR & Pre Sharpe & Post Sharpe \\
+-\midrule
+-alpha005 & rank\_pct & 0.011 & 0.040 & 0.124 & 0.296 & 1.957 & 5.071 \\
+-alpha011 & mad\_robust & 0.006 & -0.001 & 0.060 & 0.026 & 0.822 & 1.093 \\
+-alpha012 & winsorize\_5 & 0.000 & 0.000 & 0.054 & 0.053 & 0.616 & 0.620 \\
+-alpha022 & winsorize\_5 & -0.001 & -0.000 & 0.029 & 0.037 & 0.812 & 0.860 \\
+-alpha031 & mad\_robust & -0.002 & 0.002 & 0.033 & 0.077 & 0.242 & 1.367 \\
+-alpha040 & sigmoid & 0.014 & 0.019 & 0.088 & 0.095 & 0.923 & 1.303 \\
+-alpha041 & zscore\_roll\_20 & -0.007 & 0.001 & -0.099 & 0.036 & -1.774 & 0.542 \\
+-alpha042 & rank\_pct & 0.001 & 0.058 & 0.035 & 0.399 & 1.239 & 6.984 \\
+-alpha045 & mad\_robust & -0.002 & -0.001 & 0.035 & 0.002 & -0.345 & -0.075 \\
+-alpha049 & yeo\_johnson & 0.001 & 0.001 & 0.032 & 0.040 & 0.118 & 0.739 \\
+-alpha051 & yeo\_johnson & 0.001 & 0.001 & 0.034 & 0.042 & -0.119 & 0.795 \\
+-\bottomrule
+-\end{tabular}

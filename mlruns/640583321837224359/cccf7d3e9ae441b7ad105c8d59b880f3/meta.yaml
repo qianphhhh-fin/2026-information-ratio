@@ -1,0 +1,14 @@
+artifact_uri: file:A:\OneDrive - pku.edu.cn\工作台\2026-information-ratio\mlruns/640583321837224359/cccf7d3e9ae441b7ad105c8d59b880f3/artifacts
+end_time: 1770650588217
+entry_point_name: ''
+experiment_id: '640583321837224359'
+lifecycle_stage: active
+run_id: cccf7d3e9ae441b7ad105c8d59b880f3
+run_name: mlflow_recorder
+source_name: ''
+source_type: 4
+source_version: ''
+start_time: 1770650587990
+status: 4
+tags: []
+user_id: Qian

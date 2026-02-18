@@ -2,14 +2,16 @@ import pandas as pd
 import numpy as np
 import os
 import sys
-import matplotlib.pyplot as plt
-import seaborn as sns
+# import matplotlib.pyplot as plt
+# import seaborn as sns
 from scipy.stats import pearsonr, rankdata
-from sklearn.feature_selection import mutual_info_regression
+# from sklearn.feature_selection import mutual_info_regression
 from alpha101_lib import Alphas
 from alpha_config import FAST_ALPHA
 from MI import calc_mi_ensemble
 import warnings
+import qlib
+from qlib.data import D
 
 # Configuration
 warnings.filterwarnings('ignore')
@@ -28,30 +30,31 @@ ROLLING_OOS_MONTHS = 6   # Out-of-Sample (OOS) Testing Period in months
 ROLLING_STEP_MONTHS = 1  # Rolling Step Size in months (Set = 1 for maximum overlapping samples)
 
 def load_data(csv_path):
-    print(f"📂 Loading data from {csv_path}...")
-    df = pd.read_csv(csv_path)
-    df['Date'] = pd.to_datetime(df['Date'])
+    print(f"📂 Loading data from Qlib (ignoring {csv_path})...")
+    try:
+        qlib.init(provider_uri='~/.qlib/qlib_data/cn_data')
+    except:
+        pass
+
+    # Load Global Range
+    # Note: Loading large range for CSI300 is fine.
+    start_time = GLOBAL_START
+    end_time = GLOBAL_END
     
-    # Filter by global range immediately to save memory
-    df = df[(df['Date'] >= GLOBAL_START) & (df['Date'] <= GLOBAL_END)]
+    fields = ['$open', '$high', '$low', '$close', '$volume', '$amount', '$vwap']
+    instruments = D.instruments(market='csi300')
+    df = D.features(instruments, fields=fields, start_time=start_time, end_time=end_time)
     
     data_dict = {}
-    fields_map = {
-        'Open': ['Open', 'open', 'S_DQ_OPEN'],
-        'High': ['High', 'high', 'S_DQ_HIGH'],
-        'Low': ['Low', 'low', 'S_DQ_LOW'],
-        'Close': ['Close', 'close', 'S_DQ_CLOSE'],
-        'Volume': ['Volume', 'volume', 'S_DQ_VOLUME'],
-        'Amount': ['Amount', 'amount', 'S_DQ_AMOUNT'],
-        'VWAP': ['VWAP', 'vwap', 'S_DQ_AVGPRICE', 'S_DQ_VWAP']
+    mapping = {
+        '$open': 'open', '$high': 'high', '$low': 'low', '$close': 'close',
+        '$volume': 'volume', '$amount': 'amount', '$vwap': 'vwap'
     }
     
-    for std_name, potential_names in fields_map.items():
-        for col in potential_names:
-            if col in df.columns:
-                data_dict[std_name.lower()] = df.pivot(index='Date', columns='Asset', values=col).ffill()
-                break
-                
+    for f, name in mapping.items():
+        data_dict[name] = df[f].unstack(level=0).sort_index()
+        data_dict[name] = data_dict[name].fillna(method='ffill')
+
     if 'close' in data_dict:
         data_dict['returns'] = data_dict['close'].pct_change()
         data_dict['fwd_returns'] = data_dict['close'].pct_change().shift(-1)
@@ -62,6 +65,10 @@ def load_data(csv_path):
 
 def get_period_data(data_dict, start_date, end_date):
     filtered_dict = {}
+    # Ensure index is datetime
+    if not isinstance(data_dict['close'].index, pd.DatetimeIndex):
+        data_dict['close'].index = pd.to_datetime(data_dict['close'].index)
+        
     mask = (data_dict['close'].index >= start_date) & (data_dict['close'].index <= end_date)
     for k, v in data_dict.items():
         filtered_dict[k] = v.loc[mask]
@@ -119,18 +126,6 @@ def calculate_base_metrics(alpha_df, fwd_ret):
     
     if len(x) < 100: return None
 
-    # 1. Sharpe (Long Top 20% - Short Bottom 20%)
-    # Note: Sharpe logic needs original ranks, which might be affected if we drop too many.
-    # But for MI, we need clean data.
-    # Let's separate the data used for MI vs Sharpe if needed.
-    # Actually, calculate_base_metrics is called on alpha_df and fwd_ret.
-    # If alpha_df has infs, rank might handle it (inf is high rank), but MI will fail.
-    
-    # Let's clean alpha_df for Sharpe too or just handle it?
-    # Ranks handles infs fine usually.
-    # But for consistency, let's just use the cleaned 1D arrays for MI, 
-    # and use the original DF for Sharpe (handling NaNs implicitly in mean()).
-    
     ranks = alpha_df.rank(axis=1, pct=True)
     long_mask = (ranks >= 0.8)
     short_mask = (ranks <= 0.2)
@@ -144,7 +139,6 @@ def calculate_base_metrics(alpha_df, fwd_ret):
     sharpe = ann_ret / ann_vol if ann_vol > 0 else 0
     
     # 2. MI (Sampled) - Improved with Ensemble Rank Transform
-    # Use Rank MI (Copula Entropy) with Ensemble k-NN to be robust against outliers and hyperparameter choice
     mi = calc_mi_ensemble(x.values, y.values, seed=SEED)
     
     return {
@@ -157,26 +151,9 @@ def calculate_decay_curve(alpha_df, close_prices, max_lag=10):
     ic_curve = []
     daily_rets = close_prices.pct_change()
     
-    # Standardize alpha once (cross-sectional z-score) for IC calculation
-    # Note: Pearson correlation is invariant to linear scale, but handling NaNs is important
-    
     for k in range(1, max_lag + 1):
-        # Return at T+k: (P_{t+k} - P_{t+k-1}) / P_{t+k-1}
-        # We align Alpha_t with Return_{t+k}
-        # In our data_dict, 'returns' is (P_t - P_{t-1})/P_{t-1}
-        # So 'returns' shifted by -k is Return_{t+k} relative to aligned index t
-        
-        # Wait, let's be precise:
-        # data_dict['fwd_returns'] is shift(-1) of pct_change(). 
-        # i.e. at index t, it holds (P_{t+1} - P_t)/P_t. This is Lag 1 return.
-        
-        # We want Lag k return: (P_{t+k} - P_{t+k-1})/P_{t+k-1}
-        # This corresponds to pct_change().shift(-k)
-        
         fwd_ret_k = daily_rets.shift(-k)
         
-        # Calculate IC
-        # Stack to 1D arrays
         x = alpha_df.stack()
         y = fwd_ret_k.stack()
         common = x.index.intersection(y.index)
@@ -211,36 +188,6 @@ def run_experiment():
     all_decay_data = []
     ic_decay_data = []
     
-    # 3. Rolling Analysis
-    for i, w in enumerate(windows):
-        print(f"\n🔄 Processing Window {i+1}/{len(windows)}...")
-        
-        # Get Data Slices
-        t1_data = get_period_data(full_data, w['is_start'], w['is_end'])
-        t2_data = get_period_data(full_data, w['oos_start'], w['oos_end'])
-        
-        # Check if data is sufficient (at least 200 trading days for IS, 50 for OOS)
-        if len(t1_data['close']) < 200 or len(t2_data['close']) < 50:
-            print(f"⚠️ Skipping Window {i+1} due to insufficient trading days.")
-            continue
-            
-        # Initialize engines for sliced data? 
-        # Actually Alphas engine computes on full data usually, but here we need correct lookback.
-        # Ideally, we should compute alpha on full data, then slice.
-        # But for 'screening', we must only see IS data.
-        # Our Alphas library uses `self.data`. We can re-instantiate it.
-        # Optimization: Pre-compute all alphas on FULL data once, then slice?
-        # Yes, that's much faster.
-        # However, some alphas might use expanding windows? 
-        # Assuming standard alphas are time-invariant formulas.
-        
-        # Let's compute all alphas on full data first to save massive time
-        # BUT wait, we need to respect the "Training" concept.
-        # Screening is based on IS performance.
-        # So we just need the alpha values in IS and OOS.
-        # If we compute on full data, we are fine as long as we don't peek forward in formula (standard alphas don't).
-        pass
-
     # Optimization: Pre-compute all alphas on FULL data
     print("\n⚡ Pre-computing all alphas on global data to speed up rolling...")
     alpha_cache = {}

@@ -1,0 +1,8 @@
+\begin{tabular}{lllp{8cm}}
+\toprule
+Method & IC OOS & MI OOS & Formula \\
+\midrule
+Baseline (IC Only) & -0.0205 & 0.0253 & mul(inv(low\_n), div(open\_n, high\_n)) \\
+Phased (MI $\rightarrow$ IC) & 0.0207 & 0.0199 & sub(add(high\_n, low\_n), open\_n) \\
+\bottomrule
+\end{tabular}

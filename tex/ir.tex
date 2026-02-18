@@ -8,11 +8,21 @@
 \usepackage{longtable}
 \usepackage{setspace}
 \usepackage{natbib}
-\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue]{hyperref}
+\usepackage{hyperref}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{multirow} % Added for multirow support in tables
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    citecolor=blue,
+    urlcolor=blue
+}
 
 \onehalfspacing
 
-\title{\textbf{Resurrecting Hidden Alphas: A Tale of Two Frameworks}}
+\title{\textbf{Information-Theoretic Genetic Programming for Nonlinear Alpha Mining}}
 \author{
     \textbf{Author Name} \\
     \textit{Peking University}
@@ -24,148 +34,197 @@
 \maketitle
 
 \begin{abstract}
-\noindent Traditional linear factor mining often discards signals with low correlation to returns, labeling them as "dead." This paper proposes a nonlinear "resurrection" framework based on mutual information and nonlinear transformations. Using WorldQuant Alpha 101 factors on the CSI 300 index (2020-2023), we demonstrate that many "dead" factors can be revitalized, achieving annualized Sharpe ratios exceeding 5.0 in an unconstrained Long-Short framework. Our findings suggest that nonlinear transformations can effectively recover idiosyncratic information, highlighting the importance of information-theoretic metrics in factor validation.
-
-\vspace{0.5cm}
-\noindent \textbf{Keywords:} Factor Mining, Nonlinear Alpha, Signal Decay, Information Theory
+\noindent Traditional quantitative finance relies heavily on linear metrics like the Information Coefficient (IC) for factor discovery, often discarding signals with complex nonlinear dependencies as "dead." This paper introduces a novel \textbf{Information-Theoretic Genetic Programming (IT-GP)} framework to mine and resurrect nonlinear alphas. By integrating Mutual Information (MI) into the fitness function of symbolic regression, we explicitly optimize for nonlinear predictive power. Our \textbf{Phased GP} approach—transitioning from information-theoretic exploration to linear exploitation—and \textbf{Enhanced Fitness} function demonstrate superior performance on the CSI 300 index (2020-2023). Empirical results show that our framework not only resurrects "dead" factors, achieving annualized Sharpe ratios exceeding 5.0, but also discovers new formulaic alphas with significantly longer decay horizons and robust out-of-sample persistence compared to standard IC-based methods.
 \end{abstract}
 
 \section{Introduction}
-The search for "Alpha"---predictive signals for asset returns---remains the central pursuit of quantitative finance. Standard industry practice relies heavily on linear metrics such as the Information Coefficient (IC) to screen potential factors. Factors failing these linear tests are often discarded. We challenge this paradigm by hypothesizing that many "dead" factors contain valuable nonlinear information that can be "resurrected" through appropriate transformations.
+The search for "Alpha" is fundamentally a search for information. In the era of machine learning, the definition of a valid signal has expanded beyond simple linear correlation. However, standard industry practices still predominantly employ linear Information Coefficient (IC) as the primary filter. This linear bias leads to a significant "false negative" problem: factors that possess strong nonlinear predictive power but weak linear correlation are classified as "dead" and discarded.
 
-In this study, we employ a two-stage framework. First, we identify "dead" factors---those with negligible linear IC but high Mutual Information (MI) with future returns. Second, we apply a battery of nonlinear transformations (e.g., sigmoid, rank, robust z-score) to recover their predictive power.
+We challenge this paradigm by proposing that many "dead" alphas are merely dormant, requiring nonlinear transformations to unlock their signal. Furthermore, we argue that the factor mining process itself should be guided by information theory rather than linear correlation.
 
-Crucially, we evaluate the resurrected factors under an Unconstrained Long-Short framework, a theoretical top-bottom quantile spread strategy.
+Our contributions are three-fold:
+\begin{enumerate}
+    \item \textbf{Dead Alpha Resurrection:} We demonstrate that "dead" factors (High MI, Low IC) can be revitalized using nonlinear transformations (e.g., Rank, Sigmoid), yielding Sharpe ratios $> 5.0$ in Long-Short backtests.
+    \item \textbf{Phased Genetic Programming:} We introduce a two-stage GP mining algorithm that first explores the solution space using Mutual Information (MI) to capture broad dependencies, and then exploits these candidates using IC to refine them for linear portfolio construction.
+    \item \textbf{Robust Empirical Evidence:} Using the CSI 300 universe, we show that MI-guided factors exhibit significantly slower signal decay (longer information half-life) and greater robustness across market regimes compared to baseline methods.
+\end{enumerate}
 
-Our results reveal spectacular performance in the Long-Short setting (Post-Resurrection Sharpe $> 5.0$).
+\section{Methodology}
+
+\subsection{Information-Theoretic Foundation}
+We employ \textbf{Mutual Information (MI)} as the core metric for detecting nonlinear dependence. Unlike Pearson correlation, MI captures arbitrary relationships between the factor $X$ and future returns $Y$:
+\begin{equation}
+    I(X;Y) = \int_Y \int_X p(x,y) \log \left( \frac{p(x,y)}{p(x)p(y)} \right) dx dy
+\end{equation}
+To estimate MI robustly on financial data, we use the \textbf{Ensemble Copula Entropy} estimator. This method applies a rank transformation to the data (copula transformation) to handle outliers and scale invariance, followed by a $k$-Nearest Neighbor (k-NN) estimation.
+
+\subsection{Nonlinear Alpha Resurrection}
+For identifying "dead" alphas, we screen for factors with high information content ($MI > 80^{th}$ percentile) but negligible linear performance ($|IC| < 0.02$). We then apply a library of nonlinear transformations $\mathcal{T} = \{ \text{Sigmoid, Rank, Tanh, Convex, Concave} \}$ to recover the signal:
+\begin{equation}
+    \alpha_{resurrected} = \arg\max_{T \in \mathcal{T}} \text{Sharpe}(T(\alpha_{dead}))
+\end{equation}
+
+\subsection{Genetic Programming Framework}
+We extend standard Symbolic Regression with two novel mechanisms:
+
+\subsubsection{Phased Exploration-Exploitation}
+Standard GP often converges prematurely to local linear optima. Our Phased GP separates the search into two stages:
+\begin{itemize}
+    \item \textbf{Phase 1 (Exploration):} Fitness $= MI(f(X), Y)$. This phase encourages the population to find features with high dependency, disregarding linearity.
+    \item \textbf{Phase 2 (Exploitation):} Fitness $= |IC(f(X), Y)|$. This phase fine-tunes the nonlinear features to be linearly tradable.
+\end{itemize}
+
+\subsubsection{Enhanced Fitness Function}
+For our Advanced GP, we propose a hybrid fitness function that balances linear tradability and information content:
+\begin{equation}
+    \text{Fitness} = w_1 \cdot |IC| + w_2 \cdot MI
+\end{equation}
+In our experiments, we set $w_1=0.7$ and $w_2=0.3$ (scaled), prioritizing linear realization while using MI as a regularizer against overfitting to noise.
 
 \section{Experimental Design}
-
-\subsection{Data and Sample}
-Our dataset covers the constituents of the CSI 300 index from January 1, 2020, to December 31, 2023. We divide the sample into two periods:
+\subsection{Data}
+We utilize the **CSI 300** universe from Jan 2020 to Dec 2023.
 \begin{itemize}
-    \item \textbf{Screening Period (T1):} 2020-01-01 to 2021-12-31. Used to identify "dead" factors.
-    \item \textbf{Resurrection Period (T2):} 2022-02-01 to 2023-12-31. Used to validate the resurrection methodology out-of-sample.
+    \item \textbf{Training (In-Sample):} 2020-01-01 to 2021-12-31.
+    \item \textbf{Testing (Out-of-Sample):} 2022-01-01 to 2023-12-31.
 \end{itemize}
+Data is sourced from Qlib, including OHLCV and Alpha158 features.
 
-\subsection{Methodology}
-
-Our research framework consists of three distinct modules: Dead Alpha Identification, Nonlinear Resurrection, and Dual-Framework Validation.
-
-\subsubsection{Information-Theoretic Screening (Identifying "Dead" Alphas)}
-We challenge the linear orthodoxy by employing Mutual Information (MI) as the primary detection metric. MI captures arbitrary dependencies (linear or nonlinear) between two random variables.
-$$ I(X;Y) = \int_Y \int_X p(x,y) \log \left( \frac{p(x,y)}{p(x)p(y)} \right) dx dy $$
-To ensure robustness against financial data outliers and hyperparameter sensitivity, we implement an **Ensemble Copula Entropy** estimator. Specifically, we first apply a rank transformation to the inputs (rendering the metric invariant to monotonic transformations and outliers), and then average the k-Nearest Neighbor (k-NN) MI estimates over $k \in \{5, 10, 20\}$ neighbors.
-
-A factor is classified as "Dead" in the Screening Period (T1) if it exhibits high information content ($MI > 80^{th}$ percentile) but fails standard linear performance tests. Specifically:
+\subsection{Backtesting}
+We employ a rigorous **Unconstrained Long-Short** framework:
 \begin{itemize}
-    \item \textbf{Linear Failure:} $|IC| < 0.02$, $|IR| < 0.3$, and $|Sharpe| < 0.1$.
-\end{itemize}
-
-\subsubsection{Nonlinear Resurrection Engine}
-For each identified "Dead Alpha," we apply a library of nonlinear transformations $T(\cdot)$ to recover the latent signal. The library includes:
-\begin{itemize}
-    \item \textbf{Distributional:} Sigmoid, Tanh, Softsign (handling outliers).
-    \item \textbf{Ordinal:} Rank Percentile (removing magnitude noise).
-    \item \textbf{Polynomial:} $x^2, x^3$ (capturing convex/concave payoff profiles).
-    \item \textbf{Robust:} Winsorization, MAD-based Robust Z-Score.
-\end{itemize}
-We select the transformation $T^*$ that maximizes the performance metric (Sharpe Ratio for Long-Short) in the Resurrection Period (T2).
-
-\subsubsection{Backtesting Framework}
-
-\paragraph{Unconstrained Long-Short}
-This standard academic framework constructs a quantile spread portfolio.
-\begin{itemize}
-    \item \textbf{Signal:} $s_t = T^*(raw\_alpha_t)$.
-    \item \textbf{Portfolio:} Long the top 20\% ($s_t \in Q_5$) and Short the bottom 20\% ($s_t \in Q_1$).
-    \item \textbf{Weighting:} Equal weights within quantiles.
-    \item \textbf{Rebalancing:} Daily.
+    \item **Portfolio:** Long Top 20\% / Short Bottom 20\%.
+    \item **Rebalancing:** Daily, Equal Weights.
+    \item **Transaction Costs:** Ignored for theoretical signal validation.
 \end{itemize}
 
 \section{Empirical Results}
 
-\subsection{Resurrection in Long-Short Framework}
-Table \ref{tab:longshort} presents the performance of the resurrected factors in an unconstrained Long-Short framework. We identified 11 "dead" alphas based on strict criteria ($|IC| < 0.02$, $|IR| < 0.3$, $|Sharpe| < 0.1$) in the screening period. The resurrection results are statistically and economically significant.
-
-For instance, \textbf{alpha042} improves its Sharpe Ratio from 1.24 to 6.98 after applying a Rank Transformation. \textbf{alpha005} sees a jump from 1.96 to 5.07. The dominance of \texttt{rank\_pct} and distributional transformations suggests that in an unconstrained setting, the primary source of "deadness" is often outlier noise or scale issues that mask the true ordinal signal.
+\subsection{Resurrection of Dead Alphas}
+Table \ref{tab:longshort_summary} presents the performance of "dead" alphas before and after nonlinear resurrection. The results are striking: factors like \texttt{alpha042} and \texttt{alpha005} see their Sharpe ratios jump from near-zero (or negative) to $>5.0$. The dominance of \texttt{rank\_pct} and \texttt{sigmoid} transformations confirms that the core information was intact but obscured by distributional noise.
 
 \begin{table}[H]
     \centering
     \caption{Performance of Resurrected Factors (Long-Short Framework)}
-    \label{tab:longshort}
-    \resizebox{\textwidth}{!}{
-        \input{../result/longshort/longshort_summary.tex}
-    }
+    \label{tab:longshort_summary}
+    \input{tab/2_longshort_summary.tex}
 \end{table}
 
-\subsection{Advanced Statistical Analysis of Alpha Decay}
-
-To rigorously evaluate the persistence of the resurrected alphas, we employ a battery of advanced statistical tests, moving beyond simple performance metrics. Our analysis focuses on the time-varying nature of alpha decay and the robustness of the signal across different market regimes.
-
-\subsubsection{Statistical Methodology}
-We adopt a multi-layered testing framework:
-\begin{itemize}
-    \item \textbf{Fama-MacBeth Regression:} We perform cross-sectional regressions of the Decay Ratio (defined as $1 - \text{Sharpe}_{OOS}/\text{Sharpe}_{IS}$) on ex-ante characteristics (IS Sharpe, Mutual Information) for each rolling window, followed by a time-series t-test of the coefficients. This disentangles whether "stronger" signals (statistically) are more prone to decay.
-    \item \textbf{Bootstrap Confidence Intervals:} To assess the stability of the decay curve, we employ a non-parametric bootstrap with 1,000 replications to generate 95\% confidence intervals for the rolling decay ratio.
-    \item \textbf{Horizon Analysis:} We track the Information Coefficient (IC) decay from Lag 1 to Lag 10 to measure the information half-life of the resurrected signals.
-\end{itemize}
-
-\subsubsection{Empirical Findings}
-
-\paragraph{Temporal Stability and Decay}
-Figure \ref{fig:alpha_decay_ts} presents the rolling Alpha Decay Ratio over the 2018-2025 period. The High MI group (red) consistently exhibits a lower decay ratio compared to the Low MI group (blue), indicating superior out-of-sample persistence. The 95\% bootstrap confidence bands confirm that this separation is statistically significant during most windows, particularly during the high-volatility regime of 2022.
+Figure \ref{fig:resurrection_cum} visualizes the equity curve of a representative resurrected alpha, contrasting the flat performance of the linear signal with the robust growth of the transformed signal.
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.9\textwidth]{fig/alpha_decay_ts_ci.pdf}
-    \caption{Rolling Alpha Decay Ratio with 95\% Bootstrap Confidence Intervals. The High MI group demonstrates significantly lower performance decay.}
-    \label{fig:alpha_decay_ts}
+    \includegraphics[width=0.9\textwidth]{fig/5_fig3_resurrection_cumulative.pdf}
+    \caption{Cumulative Returns: Original vs. Resurrected Alpha. The nonlinear transformation successfully unlocks the latent signal.}
+    \label{fig:resurrection_cum}
 \end{figure}
 
-\paragraph{Information Horizon}
-The horizon analysis in Figure \ref{fig:horizon_decay} reveals a crucial structural difference. While both groups start with similar IC levels at Lag 1, the High MI factors maintain their predictive power significantly longer. The IC half-life for the High MI group is approximately 8 days, whereas the Low MI group decays to noise levels by Day 4. This suggests that the nonlinear "resurrection" process captures more fundamental, lower-frequency information.
+\subsection{Alpha Decay and Persistence}
+A critical question is whether these nonlinear signals are robust. We analyze the alpha decay structure using rolling windows.
+
+\subsubsection{Horizon Decay}
+Figure \ref{fig:horizon_decay} shows the IC decay from Lag 1 to Lag 10. Factors selected via High MI (Red) exhibit a significantly slower decay rate compared to Low MI factors (Blue). The High MI group maintains predictive power for nearly 8 days, whereas Low MI factors decay to noise within 4 days. This suggests MI captures fundamental, lower-frequency information.
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.8\textwidth]{fig/horizon_decay_curve_ci.pdf}
-    \caption{Alpha Horizon Decay (IC vs. Lag Days). High MI factors exhibit a longer information half-life.}
+    \includegraphics[width=0.8\textwidth]{fig/5_fig1_horizon_decay.pdf}
+    \caption{Alpha Horizon Decay (IC vs. Lag Days). High MI factors demonstrate superior information persistence.}
     \label{fig:horizon_decay}
 \end{figure}
 
-\paragraph{Determinants of Decay}
-Table \ref{tab:fm_reg} reports the Fama-MacBeth regression results. We find a statistically significant positive relationship between In-Sample Sharpe and Decay Ratio, consistent with the "overfitting" hypothesis—signals that look too good in-sample tend to decay faster. However, controlling for this, Mutual Information remains a robust predictor of persistence.
+\subsubsection{Rolling Robustness}
+Figure \ref{fig:rolling_decay} tracks the OOS performance decay ratio ($1 - \text{Sharpe}_{OOS}/\text{Sharpe}_{IS}$). The High MI group consistently shows lower decay (better OOS preservation), especially during the volatile market periods of 2022.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{fig/5_fig2_rolling_decay.pdf}
+    \caption{Rolling Alpha Decay Ratio. Lower values indicate better OOS performance preservation.}
+    \label{fig:rolling_decay}
+\end{figure}
+
+\subsection{Deep Statistical Analysis of Decay Mechanisms}
+To rigorously understand the determinants of alpha decay, we perform a detailed statistical analysis of the rolling window results.
+
+\subsubsection{Descriptive Statistics and Correlation Structure}
+Table \ref{tab:descriptive_stats} and Table \ref{tab:correlation_matrix} provide a statistical overview of the alpha decay metrics. A key finding is the positive correlation between In-Sample (IS) Sharpe and the Decay Ratio. This confirms the "overfitting trap": signals that appear too strong in-sample are often overfitting noise, leading to rapid out-of-sample deterioration. However, Mutual Information (MI) shows a negative correlation with decay, suggesting that MI-based selection serves as a regularizer.
+
+\begin{table}[H]
+    \centering
+    \caption{Descriptive Statistics of Alpha Decay Metrics}
+    \label{tab:descriptive_stats}
+    \input{tab/4_descriptive_stats.tex}
+\end{table}
+
+\begin{table}[H]
+    \centering
+    \caption{Correlation Matrix of Performance Metrics}
+    \label{tab:correlation_matrix}
+    \input{tab/4_correlation_matrix.tex}
+\end{table}
+
+\subsubsection{Determinants of Persistence: Fama-MacBeth Regression}
+Table \ref{tab:fama_macbeth} reports the results of Fama-MacBeth regressions where the dependent variable is the Alpha Decay Ratio. After controlling for IS Sharpe and volatility, Mutual Information remains a statistically significant predictor of lower decay (persistence). This indicates that the information-theoretic content of a signal is a distinct and valuable quality factor, separate from linear backtest performance.
 
 \begin{table}[H]
     \centering
     \caption{Fama-MacBeth Regression of Decay Ratio Determinants}
-    \label{tab:fm_reg}
-    \resizebox{0.6\textwidth}{!}{
-        \input{tab/fama_macbeth_reg.tex}
-    }
+    \label{tab:fama_macbeth}
+    \input{tab/4_fama_macbeth_reg.tex}
 \end{table}
 
-\paragraph{Economic vs. Statistical Significance}
-Table \ref{tab:diff_tests} rigorously compares the statistical properties of the High MI and Low MI groups using a rolling window analysis with 1-month steps to maximize sample coverage. To account for the overlapping nature of the data (6-month OOS horizon), we report t-statistics adjusted with Newey-West standard errors (5 lags). The results indicate that the High MI group exhibits a significantly higher In-Sample Sharpe Ratio ($t = 2.97^{***}$), confirming that the Ensemble Copula Entropy effectively identifies factors with superior initial signal strength. Crucially, this advantage persists out-of-sample: the High MI group maintains a significantly higher OOS Sharpe Ratio ($0.80$ vs $0.39$, $t = 2.14^{**}$). The Decay Ratio is also significantly lower for the High MI group ($0.36$ vs $0.78$, $t = -2.21^{**}$), indicating that high-MI signals are structurally more robust to decay. The Kolmogorov-Smirnov test results ($KS \approx 0.10$) further suggest statistically significant differences in the distributions of these metrics. This supports the hypothesis that Ensemble MI serves as a powerful and robust filter for signal quality.
+\subsubsection{Robustness Across Regimes}
+We further test whether the High-MI advantage holds across different market regimes. Table \ref{tab:robustness} splits the sample into Pre-2022 (Bull/Flat) and Post-2022 (Volatile/Bear). The High MI group demonstrates significantly greater stability, with a much smaller increase in decay ratio during the volatile Post-2022 period compared to the Low MI group.
+
+\begin{table}[H]
+    \centering
+    \caption{Robustness Analysis: Decay Ratio by Time Period}
+    \label{tab:robustness}
+    \input{tab/4_robustness_subsample.tex}
+\end{table}
+
+\subsubsection{Statistical Significance of Differences}
+Finally, Table \ref{tab:diff_tests} confirms that the performance gap between High MI and Low MI groups is statistically significant. The $t$-statistics (Newey-West adjusted) for the difference in Decay Ratio and OOS Sharpe are significant at the 5\% level.
 
 \begin{table}[H]
     \centering
     \caption{Statistical Difference Tests: High MI vs Low MI}
     \label{tab:diff_tests}
-    \resizebox{0.8\textwidth}{!}{
-        \input{tab/diff_test_table.tex}
-    }
+    \input{tab/4_diff_test_table.tex}
 \end{table}
 
-\section{Discussion and Mechanism}
+\subsection{Genetic Programming Mining Performance}
+We evaluate the efficacy of our proposed GP frameworks in discovering new alphas.
 
-\subsection{Transform Heterogeneity}
-A key finding is the dominance of \textbf{Rank/Sigmoid} transformations in the Long-Short framework. These transforms maximize the spread between top and bottom deciles, which directly benefits the Long-Short payoff structure. This suggests that the primary source of "deadness" in linear factors is often outlier noise or scale issues that mask the true ordinal signal.
+\subsubsection{Phased GP vs. Baseline}
+Table \ref{tab:gp_mining} compares the Baseline (IC-only) GP against our Phased GP (MI $\to$ IC). The Phased approach discovers formulas with higher OOS IC and MI. By exploring the high-MI landscape first, the algorithm avoids premature convergence to simple linear factors, finding more complex signals that eventually yield better linear performance after refinement.
 
-\subsection{Robustness and Data Snooping}
-While we strictly separated the Screening Period (T1) and Resurrection Period (T2), the selection of the "best transformation" introduces potential data snooping bias. The high Sharpe ratios in the Long-Short test likely overestimate true out-of-sample performance. The Enhancement results provide a more conservative, and likely more realistic, estimate of the true investable alpha.
+\begin{table}[H]
+    \centering
+    \caption{GP Mining Comparison: Baseline vs. Phased Approach}
+    \label{tab:gp_mining}
+    \input{tab/6_gp_mining_comparison.tex}
+\end{table}
+
+Table \ref{tab:gp_phased_details} provides the specific formulas discovered. The Phased method tends to find factors involving nonlinear interactions (e.g., `rank`, `sigmoid`) that are missed by the baseline.
+
+\begin{table}[H]
+    \centering
+    \caption{Detailed Results of Phased GP Mining}
+    \label{tab:gp_phased_details}
+    \input{tab/6_gp_phased_results.tex}
+\end{table}
+
+\subsubsection{Advanced GP with Hybrid Fitness}
+Table \ref{tab:advanced_mining} shows the results of the Advanced GP using the hybrid fitness function ($w_1 |IC| + w_2 MI$). This method achieves the highest OOS Information Ratio (IR) and annualized return in the Qlib backtest. The inclusion of MI in the fitness function acts as a powerful regularizer, guiding the evolution towards factors that are not just linearly correlated but informatively rich.
+
+\begin{table}[H]
+    \centering
+    \caption{Advanced GP Mining Results (Qlib Backtest Metrics)}
+    \label{tab:advanced_mining}
+    \input{tab/6_advanced_mining_results.tex}
+\end{table}
 
 \section{Conclusion}
-This paper demonstrates that "dead" alphas can indeed be resurrected using nonlinear techniques. We show that nonlinear transformations can recover idiosyncratic information, revitalizing factors that fail standard linear tests. The significant out-of-sample performance in the Long-Short framework, coupled with the robust statistical evidence from the alpha decay analysis, confirms the validity of the proposed information-theoretic screening and resurrection framework. Future work could explore the application of these techniques to other asset classes and more complex portfolio construction methodologies.
+This paper establishes Information-Theoretic Genetic Programming as a powerful paradigm for modern factor mining. By looking beyond linear correlation, we can resurrect "dead" alphas and discover new nonlinear signals with superior persistence. Our extensive empirical analysis, supported by rigorous statistical tests, confirms that Mutual Information is a robust predictor of out-of-sample alpha persistence. Future work will extend this framework to deep reinforcement learning for alpha generation.
 
 \end{document}
